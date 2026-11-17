@@ -56,6 +56,10 @@ bool tree_iter_create(const char* tree, const char** subscripts, const unsigned 
 
 void tree_iter_break();
 
+const unsigned int asort_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth);
+
+const unsigned int asorti_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth);
+
 void do_at_exit(void* data, int exit_status);
 
 #endif // !HTREES_H

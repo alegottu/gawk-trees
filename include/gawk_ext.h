@@ -58,4 +58,8 @@ static awk_value_t* do_tree_iter_create(const int nargs, awk_value_t* result, st
 
 static awk_value_t* do_tree_iter_break(const int nargs, awk_value_t* result, struct awk_ext_func* _);
 
+static awk_value_t* do_asort_tree(const int nargs, awk_value_t* result, struct awk_ext_func* _);
+
+static awk_value_t* do_asorti_tree(const int nargs, awk_value_t* result, struct awk_ext_func* _);
+
 #endif // !GAWK_EXT_H

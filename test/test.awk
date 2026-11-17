@@ -69,9 +69,52 @@ BEGIN {
 	test(query_tree("another",1), 9, "2nd modify; another[1] != 16")
 }
 
+function init_rand_tree2d()
+{
+	delete_tree("new")
+	delete_tree("copy")
+	create_tree("new", 2)
+	for (i=0; i<$1+0; i++)
+	{
+		for (j=0; j<$2+0; j++)
+		{
+			tree_insert("new",i,rand(),rand())
+		}
+	}
+}
+
 {
 	if (NF == 2)
 	{
+		init_rand_tree2d()
+		asort_tree("new[0]")
+		prev = query_tree("new", 0, 1)
+		for (i=2; i<=$2+0; i++)
+		{
+			current = query_tree("new", 0, i)
+			if (prev > current)
+			{
+				print("asort fail ", prev, " is not <= ", current, " at current index ", i)
+				exit 1
+			}
+			prev = current
+		}
+		init_rand_tree2d()
+		asorti_tree("new[1]", "copy[2][3]")
+		prev = query_tree("new", 1, query_tree("copy", 2, 3, 1))
+		for (i=2; i<=$2+0; i++)
+		{
+			current = query_tree("new", 1, query_tree("copy", 2, 3, i))
+			if (prev > current)
+			{
+				print("asort fail ", prev, " is not <= ", current, " at current index ", i)
+				exit 1
+			}
+			prev = current
+		}
+		delete_tree("new")
+		delete_tree("copy")
+
 		create_tree("new",2)
 		for (i=0; i<$1+0; i++)
 		{

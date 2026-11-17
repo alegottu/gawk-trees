@@ -1,5 +1,8 @@
 #include "gawk_ext.h"
 #include "htrees.h"
+#include <gawkapi.h>
+#include <stdlib.h>
+#include <string.h>
 
 static awk_bool_t do_at_init()
 {
@@ -233,6 +236,58 @@ static awk_value_t* do_tree_iter_break(const int nargs, awk_value_t* result, str
 	// `break` can't be used in expressions, but we need to fill "result" with something to avoid memory errors
 }
 
+static const int format_asort_query(const char* query, char*** result)
+{
+	int n = strlen(query);
+	int num_parts = 1;
+	int i = 0;
+	for (; i < n; i++) if (query[i] == '[') num_parts++;
+	*result = malloc(sizeof(char*) * num_parts);
+	char* next = strtok(query, "[");
+	i = 0;
+
+	while (next)
+	{
+		if (i > 0) next[strlen(next)-1] = '\0'; // cut the closing brace off
+		(*result)[i++] = next;
+		next = strtok(NULL, "[");
+	}
+
+	return num_parts;
+}
+
+static awk_value_t* do_asort_tree(const int nargs, awk_value_t* result, struct awk_ext_func* _)
+{
+	assert(result != NULL);
+
+	awk_value_t arg;
+	get_argument(0, AWK_STRING, &arg);
+	char** source;
+	const int sdepth = format_asort_query(arg.str_value.str, &source);
+	char** dest; int ddepth = sdepth;
+	if (get_argument(1, AWK_STRING, &arg)) ddepth = format_asort_query(arg.str_value.str, &dest);
+	else dest = NULL;
+	asort_tree(source, sdepth, dest, ddepth);
+
+	return make_null_string(result);
+}
+
+static awk_value_t* do_asorti_tree(const int nargs, awk_value_t* result, struct awk_ext_func* _)
+{
+	assert(result != NULL);
+
+	awk_value_t arg;
+	get_argument(0, AWK_STRING, &arg);
+	char** source;
+	const int sdepth = format_asort_query(arg.str_value.str, &source);
+	char** dest; int ddepth = sdepth;
+	if (get_argument(1, AWK_STRING, &arg)) ddepth = format_asort_query(arg.str_value.str, &dest);
+	else dest = NULL;
+	asorti_tree(source, sdepth, dest, ddepth);
+
+	return make_null_string(result);
+}
+
 static awk_ext_func_t func_table[] =
 {
 	{ "create_tree", do_create_tree, 2, 2, awk_false, NULL },
@@ -249,7 +304,9 @@ static awk_ext_func_t func_table[] =
 	{ "tree_next", do_tree_next, 0, 1, awk_true, NULL},
 	{ "tree_iters_remaining", do_tree_iters_remaining, 0, 1, awk_true, NULL },
 	{ "tree_iter_create", do_tree_iter_create, 0, 1, awk_true, NULL },
-	{ "tree_iter_break", do_tree_iter_break, 0, 0, awk_false, NULL }
+	{ "tree_iter_break", do_tree_iter_break, 0, 0, awk_false, NULL },
+	{ "asort_tree", do_asort_tree, 3, 1, awk_false, NULL },
+	{ "asorti_tree", do_asorti_tree, 3, 2, awk_false, NULL }
 };
 #if HTREE_USES_AVL
 dl_load_func(func_table, htrees, "");

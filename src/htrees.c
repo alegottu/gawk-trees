@@ -1,6 +1,8 @@
 #include "htrees.h"
 #include "stack.h"
 
+#include <math.h>
+#include <string.h>
 #include <tinyexpr.h>
 #include <stdlib.h>
 #include <float.h>
@@ -275,14 +277,17 @@ void tree_remove(const char* tree, const char** subscripts, const unsigned char 
 
 const unsigned short is_tree(const char* tree, const char** subscripts, const unsigned char depth)
 {
-	foint _subscripts[depth];
-	fill_foints(subscripts, _subscripts, depth);
 	foint _htree;
 
 	if (!TreeLookup(trees, (foint){.s=tree}, &_htree))
 		return 0;
 
+	if (depth == 0)
+		return true;
+
 	HTREE* htree = _htree.v;
+	foint _subscripts[depth];
+	fill_foints(subscripts, _subscripts, depth);
 
 	if (UnsafeHTreeLookDel(htree, _subscripts, depth, false) == NULL)
 		return 0;
@@ -461,6 +466,122 @@ void tree_iter_break()
 	}
 
 	iterators_pop();
+}
+
+static foint copy_ptr(foint p) { return p; }
+
+static unsigned int setup_asort(const char** source, const unsigned char sdepth, TREETYPE** stree, const char** dest, const unsigned char ddepth, TREETYPE** dtree)
+{
+	foint temp;
+	HTREE* htree;
+
+	if (!TreeLookup(trees, (foint){.s=source[0]}, &temp))
+		return 0;
+	htree = temp.v;
+	if (sdepth != htree->depth)
+		return 0;
+	foint skeys[sdepth-1];
+	fill_foints(&source[1], skeys, sdepth-1);
+	foint* search = UnsafeHTreeLookDel(htree, skeys, sdepth-1, false);
+	if (search == NULL) return 0;
+	*stree = search->v;
+
+	if (dest == NULL)
+	{
+		*dtree = *stree;
+		return 1;
+	}
+
+	if (!TreeLookup(trees, (foint){.s=dest[0]}, &temp))
+		temp.v = create_tree(dest[0], ddepth);
+	htree = temp.v;
+	if (ddepth != htree->depth)
+		return 0;
+	foint dkeys[ddepth];
+	fill_foints(&dest[1], dkeys, ddepth-1);
+	dkeys[ddepth-1].s = "1"; // key "1" used so it will certainly be replaced; we only need it to create the tree
+	UnsafeHTreeLookDel(htree, dkeys, ddepth-1, true); // in order to clear the tree at dest, if it exists
+	search = UnsafeHTreeInsert(htree, dkeys, (foint){.s=""});
+	search = UnsafeHTreeLookDel(htree, dkeys, ddepth-1, false);
+	*dtree = search->v;
+
+	return 1;
+}
+
+typedef struct _asort_step
+{
+	foint* values;
+	int i;
+} ASORT_STEP;
+
+static int asort_traverse(foint globals, foint key, foint data)
+{
+	ASORT_STEP* step = globals.v;
+	step->values[step->i] = data;
+	step->i++;
+	return 1;
+}
+
+static int asort_compare(const void* a, const void* b)
+{
+	const char* left = ((foint*)a)->s;
+	const char* right = ((foint*)b)->s;
+	return strcmp(left, right);
+}
+
+static int asort_clear(foint globals, foint key, foint data) { return -1; }
+
+const unsigned int asort_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth)
+{
+	TREETYPE* stree;
+	TREETYPE* dtree;
+	unsigned int result = setup_asort(source, sdepth, &stree, dest, ddepth, &dtree);
+	foint values[stree->n];
+	ASORT_STEP first = {values, 0};
+	TreeTraverse((foint){.v=&first}, stree, asort_traverse); // populate values list
+	qsort(values, stree->n, sizeof(foint), asort_compare);
+	TreeTraverse((foint)0, dtree, asort_clear); // clear out destination tree
+	// TODO: custom comparator by checking against the standard strings you can supply to asort
+	assert(dtree->n == 0);
+	int buf_size = 1;
+
+	for (int i = 1; i <= stree->n;)
+	{
+		char buf[buf_size+1];
+		foint key = {.s=buf};
+		sprintf(key.s, "%i", i);
+		TreeInsert(dtree, key, values[i-1]);
+		if (++i % 10 == 0) buf_size++;
+	}
+
+	return stree->n;
+}
+
+static const unsigned int asorti_helper(NODETYPE* node, TREETYPE* dest, unsigned int i)
+{
+	if (node->left)
+		i = asorti_helper(node->left, dest, i);
+
+	char buf[(int)log10(i)+2];
+	sprintf(buf, "%i", i);
+	TreeInsert(dest, (foint){.s=buf}, node->key);
+
+	if (getRight(node))
+		asorti_helper(getRight(node), dest, i+1);
+
+	return i+1;
+}
+
+const unsigned int asorti_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth)
+{
+	TREETYPE* stree;
+	TREETYPE* dtree;
+	unsigned int result = setup_asort(source, sdepth, &stree, dest, ddepth, &dtree);
+
+	// TODO: if third arg given, we have to use the same way as regular asort
+	if (result > 0)
+		return asorti_helper(stree->root, dtree, 1);
+	return 0;
 }
 
 void do_at_exit(void* data, int exit_status)
