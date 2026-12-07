@@ -87,9 +87,10 @@ function init_rand_tree2d()
 	if (NF == 2)
 	{
 		init_rand_tree2d()
-		asort_tree("new[0]")
+		n = asort_tree("new[0]")
+		test(n, $2+0, "number of values caught by asort")
 		prev = query_tree("new", 0, 1)
-		for (i=2; i<=$2+0; i++)
+		for (i=2; i<=n; i++)
 		{
 			current = query_tree("new", 0, i)
 			if (prev > current)
@@ -100,14 +101,15 @@ function init_rand_tree2d()
 			prev = current
 		}
 		init_rand_tree2d()
-		asorti_tree("new[1]", "copy[2][3]")
-		prev = query_tree("new", 1, query_tree("copy", 2, 3, 1))
-		for (i=2; i<=$2+0; i++)
+		n = asorti_tree("new[1]", "copy[2][3]")
+		test(n, $2+0, "number of indices caught by asorti")
+		prev = query_tree("copy", 2, 3, 1)
+		for (i=2; i<=n; i++)
 		{
-			current = query_tree("new", 1, query_tree("copy", 2, 3, i))
+			current = query_tree("copy", 2, 3, i)
 			if (prev > current)
 			{
-				print("asort fail ", prev, " is not <= ", current, " at current index ", i)
+				print("asorti fail ", prev, " is not <= ", current, " at current index ", i)
 				exit 1
 			}
 			prev = current

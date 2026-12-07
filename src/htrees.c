@@ -517,7 +517,15 @@ typedef struct _asort_step
 static int asort_traverse(foint globals, foint key, foint data)
 {
 	ASORT_STEP* step = globals.v;
-	step->values[step->i] = data;
+	step->values[step->i].s = strdup(data.s);
+	step->i++;
+	return 1;
+}
+
+static int asort_traverse_i(foint globals, foint key, foint data)
+{
+	ASORT_STEP* step = globals.v;
+	step->values[step->i].s = strdup(key.s);
 	step->i++;
 	return 1;
 }
@@ -531,57 +539,47 @@ static int asort_compare(const void* a, const void* b)
 
 static int asort_clear(foint globals, foint key, foint data) { return -1; }
 
-const unsigned int asort_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth)
+static const unsigned int asort_common(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth, const bool sort_indices)
 {
 	TREETYPE* stree;
 	TREETYPE* dtree;
 	unsigned int result = setup_asort(source, sdepth, &stree, dest, ddepth, &dtree);
-	foint values[stree->n];
+	unsigned int n = stree->n;
+	foint values[n];
 	ASORT_STEP first = {values, 0};
-	TreeTraverse((foint){.v=&first}, stree, asort_traverse); // populate values list
-	qsort(values, stree->n, sizeof(foint), asort_compare);
-	TreeTraverse((foint)0, dtree, asort_clear); // clear out destination tree
+
+	if (sort_indices) // populate values list
+		TreeTraverse((foint){.v=&first}, stree, asort_traverse_i);
+	else
+		TreeTraverse((foint){.v=&first}, stree, asort_traverse);
+
+	qsort(values, n, sizeof(foint), asort_compare);
+	TreeTraverse((foint)0, dtree, asort_clear); // clear out destination tree; no effect if stree != dtree
 	// TODO: custom comparator by checking against the standard strings you can supply to asort
 	assert(dtree->n == 0);
 	int buf_size = 1;
 
-	for (int i = 1; i <= stree->n;)
+	for (int i = 1; i <= n;)
 	{
 		char buf[buf_size+1];
 		foint key = {.s=buf};
 		sprintf(key.s, "%i", i);
 		TreeInsert(dtree, key, values[i-1]);
+		free(values[i-1].s);
 		if (++i % 10 == 0) buf_size++;
 	}
 
-	return stree->n;
+	return n;
 }
 
-static const unsigned int asorti_helper(NODETYPE* node, TREETYPE* dest, unsigned int i)
+const unsigned int asort_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth)
 {
-	if (node->left)
-		i = asorti_helper(node->left, dest, i);
-
-	char buf[(int)log10(i)+2];
-	sprintf(buf, "%i", i);
-	TreeInsert(dest, (foint){.s=buf}, node->key);
-
-	if (getRight(node))
-		asorti_helper(getRight(node), dest, i+1);
-
-	return i+1;
+	return asort_common(source, sdepth, dest, ddepth, false);
 }
 
 const unsigned int asorti_tree(const char** source, const unsigned char sdepth, const char** dest, const unsigned char ddepth)
 {
-	TREETYPE* stree;
-	TREETYPE* dtree;
-	unsigned int result = setup_asort(source, sdepth, &stree, dest, ddepth, &dtree);
-
-	// TODO: if third arg given, we have to use the same way as regular asort
-	if (result > 0)
-		return asorti_helper(stree->root, dtree, 1);
-	return 0;
+	return asort_common(source, sdepth, dest, ddepth, true);
 }
 
 void do_at_exit(void* data, int exit_status)

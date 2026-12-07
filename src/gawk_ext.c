@@ -267,9 +267,9 @@ static awk_value_t* do_asort_tree(const int nargs, awk_value_t* result, struct a
 	char** dest; int ddepth = sdepth;
 	if (get_argument(1, AWK_STRING, &arg)) ddepth = format_asort_query(arg.str_value.str, &dest);
 	else dest = NULL;
-	asort_tree(source, sdepth, dest, ddepth);
+	const unsigned int n = asort_tree(source, sdepth, dest, ddepth);
 
-	return make_null_string(result);
+	return make_number(n, result);
 }
 
 static awk_value_t* do_asorti_tree(const int nargs, awk_value_t* result, struct awk_ext_func* _)
@@ -283,9 +283,9 @@ static awk_value_t* do_asorti_tree(const int nargs, awk_value_t* result, struct 
 	char** dest; int ddepth = sdepth;
 	if (get_argument(1, AWK_STRING, &arg)) ddepth = format_asort_query(arg.str_value.str, &dest);
 	else dest = NULL;
-	asorti_tree(source, sdepth, dest, ddepth);
+	const unsigned int n = asorti_tree(source, sdepth, dest, ddepth);
 
-	return make_null_string(result);
+	return make_number(n, result);
 }
 
 static awk_ext_func_t func_table[] =
@@ -306,7 +306,7 @@ static awk_ext_func_t func_table[] =
 	{ "tree_iter_create", do_tree_iter_create, 0, 1, awk_true, NULL },
 	{ "tree_iter_break", do_tree_iter_break, 0, 0, awk_false, NULL },
 	{ "asort_tree", do_asort_tree, 3, 1, awk_false, NULL },
-	{ "asorti_tree", do_asorti_tree, 3, 2, awk_false, NULL }
+	{ "asorti_tree", do_asorti_tree, 3, 1, awk_false, NULL }
 };
 #if HTREE_USES_AVL
 dl_load_func(func_table, htrees, "");
