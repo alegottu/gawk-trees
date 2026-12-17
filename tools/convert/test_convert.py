@@ -399,5 +399,11 @@ class TestTranslations(unittest.TestCase):
         result = convert.process_statements(test)
         self.assertEqual(result, target)
 
+    def test_delete_with_nested_2d_increment(self):
+        test = "delete _queueVals[name][_queueFirst[name]++];"
+        target = 'tree_remove("_queueVals", name, tree_increment("_queueFirst", name, 1)); '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
 if __name__ == '__main__':
     unittest.main()

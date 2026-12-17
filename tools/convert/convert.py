@@ -637,7 +637,10 @@ def process_statements(line: str, line_num: int = 0) -> str:
             if breaker != None:
                 translated = f"{breaker}; break"
         elif valid_token('[', statement):
-            if valid_token('=', statement):
+            if valid_token("delete ", statement):
+                token = statement[7:] # Assuming delete is right at the start of the statement
+                translated = process_delete_element(token)
+            elif valid_token('=', statement):
                 # TODO: == needs priority if there's a situation where its used besides "if"
                 translated = process_equals(statement)
             elif valid_token("++", statement):
@@ -648,9 +651,6 @@ def process_statements(line: str, line_num: int = 0) -> str:
                 tokens = [statement.strip('-')]
                 tokens.append("1")
                 translated = process_increment(tokens, True)
-            elif valid_token("delete ", statement):
-                token = statement[7:] # Assuming delete is right at the start of the statement
-                translated = process_delete_element(token)
             elif valid_token("getline", statement):
                 translated = process_getline(statement)
             else: # "[ ]" used within an expression
