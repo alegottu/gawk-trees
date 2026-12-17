@@ -64,7 +64,7 @@ def process_brackets(token: str, trailing_sep: bool = False, separate: bool = Fa
         parameter = token[start+1:end]
 
         if '[' in parameter:
-            parameter = process_query(parameter, True)
+            parameter = process_expression(parameter)
 
         parameters += f"{parameter}, "
         start = end+1

@@ -393,5 +393,11 @@ class TestTranslations(unittest.TestCase):
         result = convert.process_statements(test)
         self.assertEqual(result, target)
 
+    def test_2d_nested_insert_with_prefix_increment(self):
+        test = "function QueueAdd(name, val) {_queueVals[name][++_queueLast[name]]=val;}"
+        target = 'function QueueAdd(name, val) { tree_insert("_queueVals", name, tree_increment("_queueLast", name, 1), val);  } '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
 if __name__ == '__main__':
     unittest.main()
