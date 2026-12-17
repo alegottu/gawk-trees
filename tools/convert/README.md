@@ -23,3 +23,5 @@ result in the same output.  For any translations that do occur, existing variabl
 variable "name" is in the current scope where the script comes across `arr[0]`, it will always be translated
 to `tree_query(name, 0)` instead of `tree_query("name", 0)`, even if "name" is not a scalar and cannot be
 converted to a string, so take care to avoid using duplicate variable or tree names if you want to prevent this.
+
+A related limitation is the infinite scope of a tree names, that is, if the script sees a tree name used once, e.g. picking up on the name "example" from `tree_query("example", 2`, it will always be considered as a valid tree name from that point on. Of course, this is also a general limitation of the extension itself: see the description for delete_tree on the main README.

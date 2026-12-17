@@ -371,5 +371,27 @@ class TestTranslations(unittest.TestCase):
         result = convert.process_statements(test)
         self.assertEqual(result, target)
 
+    def test_asort_tree(self):
+        test = 'n=asort(_cBuf["newBuf"], _cBuf[name]);'
+        target = 'n=asort_tree("_cBuf[""newBuf""]", "_cBuf["name"]"); '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
+        test = 'asort(_cBuf["newBuf"]);'
+        target = 'asort_tree("_cBuf[""newBuf""]"); '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
+    def test_asorti_tree(self):
+        test = 'n=asorti(sortTb, sortTc);'
+        target = 'n=asorti_tree("sortTb", "sortTc"); '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
+        test = 'asorti(data, data, "@ind_num_asc");'
+        target = 'asorti_tree("data", "data", "@ind_num_asc"); '
+        result = convert.process_statements(test)
+        self.assertEqual(result, target)
+
 if __name__ == '__main__':
     unittest.main()

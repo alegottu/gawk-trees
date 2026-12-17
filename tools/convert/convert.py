@@ -287,8 +287,126 @@ def process_pattern(pattern: str, statement: str, head: str, processor: Callable
 
 IS_ARRAY = r'(?:isarray|typeof\(.*\)\s*==\s*"array")'
 
+def in_quotes(s: str, pos: int) -> bool:
+    quote = False
+    escaped = False
+    for i in range(pos):
+        c = s[i]
+        if escaped:
+            escaped = False
+        elif c == '\\':
+            escaped = True
+        elif c == '"':
+            quote = not quote
+    return quote
+
+def split_arguments(args: str) -> list[str]:
+    parts = []
+    start = 0
+    depth = 0
+    quote = False
+    escaped = False
+
+    for i, c in enumerate(args):
+        if escaped:
+            escaped = False
+        elif c == '\\':
+            escaped = True
+        elif c == '"':
+            quote = not quote
+        elif not quote:
+            if c in '([{':
+                depth += 1
+            elif c in ')]}':
+                depth -= 1
+            elif c == ',' and depth == 0:
+                parts.append(args[start:i])
+                start = i + 1
+
+    parts.append(args[start:])
+    return parts
+
+def process_asort_query(token: str) -> str | None:
+    token = token.strip()
+    subscripts = []
+
+    if '[' in token:
+        start = token.find('[')
+        tree_name = token[:start].strip()
+        pos = start
+
+        while pos < len(token):
+            if token[pos] != '[':
+                return None
+            end = find_matching(token, pos)
+            if end == -1:
+                return None
+            subscripts.append(token[pos+1:end].strip())
+            pos = end + 1
+    else:
+        tree_name = token
+
+    if not re.fullmatch(r'[A-Za-z_]\w*', tree_name) or tree_name in BUILTINS:
+        return None
+
+    log_tree(tree_name)
+    is_literal = universal or (tree_name not in current_vars and tree_name in trees)
+    pieces = [('lit', tree_name) if is_literal else ('expr', get_tree_name(tree_name))]
+
+    def add_literal(text: str) -> None:
+        if pieces[-1][0] == 'lit':
+            pieces[-1] = ('lit', pieces[-1][1] + text)
+        else:
+            pieces.append(('lit', text))
+
+    for sub in subscripts:
+        add_literal('[')
+        pieces.append(('expr', process_expression(sub) if sub else sub))
+        add_literal(']')
+
+    return ''.join(f'"{text}"' if kind == 'lit' else text for kind, text in pieces)
+
+def process_asort(statement: str) -> str:
+    pattern = r'(?<!\w)(asorti|asort)\s*\('
+    result = ""
+    last = 0
+
+    for match in re.finditer(pattern, statement):
+        start = match.start(1)
+        if start < last or in_quotes(statement, start):
+            continue
+
+        paren = statement.find('(', start)
+        close = find_matching(statement, paren)
+        if close == -1:
+            continue
+
+        args = split_arguments(statement[paren+1:close])
+        translated_args = []
+        valid = True
+
+        for i, arg in enumerate(args):
+            arg = arg.strip()
+            if i < 2:
+                translated = process_asort_query(arg)
+                if translated is None:
+                    valid = False
+                    break
+                translated_args.append(translated)
+            else:
+                translated_args.append(process_expression(arg))
+
+        if not valid:
+            continue
+
+        result += statement[last:start] + f"{match.group(1)}_tree({', '.join(translated_args)})"
+        last = close + 1
+
+    return result + statement[last:] if last != 0 else statement
+
 def process_expression(statement: str) -> str:
-    result = process_in(statement)
+    result = process_asort(statement)
+    result = process_in(result)
 
     pattern = gen_keyword_pattern("length")
     result = process_pattern(pattern, result, "l", process_length)
@@ -302,7 +420,7 @@ def process_expression(statement: str) -> str:
 
     for match in re.finditer(pattern, statement):
         start = match.start()
-        if start < end: continue
+        if start < end or in_quotes(statement, start): continue
         end = find_brackets(statement, statement.find('[', start+1))
         token = statement[start:end+1]
         if not valid_token(token, statement): continue
@@ -386,6 +504,8 @@ def contains_expression(statement: str) -> bool:
     return valid_token('[', statement) or \
         valid_token(" in ", statement) or \
         keyword_present("length", statement) or \
+        keyword_present("asort", statement) or \
+        keyword_present("asorti", statement) or \
         keyword_present(IS_ARRAY, statement)
 
 def parse_statements(line: str) -> tuple[list, list]:
@@ -508,6 +628,8 @@ def process_statements(line: str, line_num: int = 0) -> str:
             translated = "return"
         elif valid_token(" in ", statement) or \
             keyword_present("length", statement) or \
+            keyword_present("asort", statement) or \
+            keyword_present("asorti", statement) or \
             keyword_present(IS_ARRAY, statement):
                 translated = process_expression(statement)
         elif statement == "break" and len(breakers) != 0:
